@@ -1,6 +1,10 @@
 import rclpy
 from rclpy.node import Node
 from px4_msgs.msg import VehicleLocalPosition, VehicleStatus
+from src.functions.logger import Logger
+
+
+log = Logger(name='listener')
 
 
 class DroneListener(Node):

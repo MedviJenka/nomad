@@ -30,30 +30,35 @@ run *args:
 logs:
     docker compose logs -f {{service}}
 
-# Stop and remove all containers (including px4)
-down:
-    docker compose --profile px4 down
+# Show every container and its health
+ps:
+    docker compose ps -a
 
-# Rebuild from scratch without the build cache
+# Stop and remove all containers
+down:
+    docker compose down
+
+# Rebuild the sim image from scratch without the build cache
 rebuild:
-    docker compose build --no-cache
+    docker compose build --no-cache {{service}}
 
 # Stop the containers and remove their volumes and locally built images
 clean:
-    docker compose --profile px4 down -v --rmi local
+    docker compose down -v --rmi local
 
 # --- PX4 + Gazebo simulation (Gazebo window opens on Windows via WSLg) ---
 
 # Build the PX4 + Gazebo image (slow the first time)
 px4-build:
-    docker compose --profile px4 build px4
+    docker compose build px4
 
 # Start the px4 container in the background
 px4-up:
-    docker compose --profile px4 up -d px4
+    docker compose up -d px4
 
 # Launch PX4 SITL + Gazebo with an x500 drone; leaves you at the pxh> shell
 sim: px4-up
+    docker compose up -d --build
     docker compose exec px4 bash /project/scripts/px4-sim.sh
 
 # Run the drone listener next to the simulator (in another terminal)
@@ -63,3 +68,25 @@ listen:
 # Open a shell in the px4 container
 px4-shell:
     docker compose exec px4 bash
+
+# --- Map UI (React dev server on http://localhost:3000) ---
+
+# Build the UI image
+ui-build:
+    docker compose build ui
+
+# Start the UI dev server in the background
+ui-up:
+    docker compose up -d ui
+
+# Follow the UI dev server logs
+ui-logs:
+    docker compose logs -f ui
+
+# Reinstall UI deps into the node_modules volume (after package.json changes)
+ui-install:
+    docker compose run --rm ui npm ci --no-audit --no-fund
+
+# Open a shell in the ui container
+ui-shell:
+    docker compose exec ui bash
