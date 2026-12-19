@@ -3,3 +3,7 @@
 .git
 .env
 __pycache__
+node_modules
+src/client/node_modules
+src/client/build
+.logs

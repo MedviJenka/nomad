@@ -1,64 +1,116 @@
 name: simulator
 
+# Shared settings for the Python/ROS containers (sim, px4).
+x-ros-service: &ros-service
+  env_file:
+    - path: .env
+      required: false
+  init: true        # reap zombies and forward signals to the shell
+  stdin_open: true
+  tty: true
+
 x-project-volumes: &project-volumes
   - type: bind
     source: .
     target: /project
   # Keep the host's Windows .venv out of the Linux container
-  - /project/.venv
+  - type: volume
+    target: /project/.venv
 
 services:
   sim:
-    container_name: sim
+    <<: *ros-service
     build:
       context: .
-      dockerfile: Dockerfile
       target: sim
-    env_file:
-      - path: .env
-        required: false
-    stdin_open: true
-    tty: true
     volumes: *project-volumes
+    healthcheck:
+      # The ROS env and the PX4 message bindings import.
+      test: ["CMD", "bash", "-c", "source /root/ws/install/setup.bash && python -c 'import rclpy, px4_msgs'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+      start_interval: 5s
 
-  # PX4 SITL + Gazebo, with the GUI shown on Windows through WSLg.
-  # Only started with `--profile px4` (see `just sim`).
-  px4:
-    container_name: px4
-    profiles: [px4]
+
+  px4:  # <----- PX4 SITL + Gazebo, with the GUI shown on Windows through WSLg.
+    <<: *ros-service
     build:
       context: .
-      dockerfile: Dockerfile
       target: px4
-    env_file:
-      - path: .env
-        required: false
-    stdin_open: true
-    tty: true
+    ports:
+      - "127.0.0.1:8000:8000"  # telemetry bridge for the UI (`just bridge`), localhost only
     devices:
       - /dev/dxg  # WSL GPU (D3D12) for hardware-accelerated Gazebo
     environment:
-      DISPLAY: ":0"
+      DISPLAY: ":0"    # <------ WSLg display, audio and GPU
       WAYLAND_DISPLAY: wayland-0
       XDG_RUNTIME_DIR: /mnt/wslg/runtime-dir
       PULSE_SERVER: /mnt/wslg/PulseServer
       QT_QPA_PLATFORM: xcb
       LD_LIBRARY_PATH: /usr/lib/wsl/lib
       GALLIUM_DRIVER: d3d12
-      # Render on the discrete GPU; Mesa otherwise picks the Intel iGPU
-      MESA_D3D12_DEFAULT_ADAPTER_NAME: NVIDIA
+      MESA_D3D12_DEFAULT_ADAPTER_NAME: NVIDIA  # <----- Render on the discrete GPU; Mesa otherwise picks the Intel iGPU
       # PX4 params applied at boot (PX4_PARAM_<name>). No ground station is
       # connected, so don't treat a missing GCS link as a failure blocking arming.
       PX4_PARAM_NAV_DLL_ACT: "0"
-      NAV_DLL_ACT 0: 0
-      COM_DL_LOSS_T: 60
+      PX4_PARAM_COM_DL_LOSS_T: "60"
     volumes:
       - type: bind
         source: .
         target: /project
-      - /project/.venv
+      - type: volume
+        target: /project/.venv
       # WSLg display sockets, as exposed by Docker Desktop
-      - /run/desktop/mnt/host/wslg/.X11-unix:/tmp/.X11-unix
-      - /run/desktop/mnt/host/wslg:/mnt/wslg
+      - type: bind
+        source: /run/desktop/mnt/host/wslg/.X11-unix
+        target: /tmp/.X11-unix
+      - type: bind
+        source: /run/desktop/mnt/host/wslg
+        target: /mnt/wslg
       # WSL GPU user-mode drivers
-      - /usr/lib/wsl:/usr/lib/wsl:ro
+      - type: bind
+        source: /usr/lib/wsl
+        target: /usr/lib/wsl
+        read_only: true
+    healthcheck:
+      # Ready to run the sim: PX4 is built, the DDS agent is installed and
+      # the WSLg X socket is mounted. PX4 itself is started on demand by
+      # `just sim`, so it is not required to be running.
+      test: ["CMD", "bash", "-c", "test -x /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4 && command -v MicroXRCEAgent >/dev/null && test -S /tmp/.X11-unix/X0"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 5s
+
+  # React map UI (CRA dev server with hot reload) on http://localhost:3000.
+  # Reads REACT_APP_* from src/client/.env.local.
+  ui:
+    build:
+      context: ./src/client
+      target: dev
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000"  # localhost only
+    environment:
+      # Bind mounts from Windows don't emit file events; poll instead
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - type: bind
+        source: ./src/client
+        target: /app
+      - type: volume  # <----- Linux node_modules from the image, not the host's
+        source: ui-node-modules
+        target: /app/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+      start_interval: 5s
+
+volumes:
+  ui-node-modules:
