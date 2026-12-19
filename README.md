@@ -69,7 +69,7 @@ just down     # stop everything when done
 `just start` serves the API on http://localhost:8000/api/v1 (log: `just bridge-logs`) and the
 dashboard on http://localhost:3000. Leaving `pxh>` (`shutdown` or Ctrl+C) stops the sim; the
 bridge and UI keep running until `just down`. To run the pieces separately instead, use three
-terminals: `just sim`, `just bridge`, `just ui-up`.
+terminals: `just sim`, `just bridge`, `just up ui`.
 
 ### Flying a route
 
@@ -96,11 +96,31 @@ pxh> commander takeoff
 pxh> commander land
 ```
 
+### Camera
+
+Pass a camera to `just sim` or `just start` to fly a camera-equipped x500 (stock PX4
+models):
+
+| Option | Model | Camera |
+|---|---|---|
+| `none` (default) | `x500` | none |
+| `front` | `x500_mono_cam` | forward-facing RGB |
+| `down` | `x500_mono_cam_down` | downward-facing RGB (mapping / survey) |
+| `gimbal` | `x500_gimbal` | RGB on a 3-axis gimbal |
+| `depth` | `x500_depth` | OAK-D Lite RGB + depth |
+
+```bash
+just sim front       # or: just start down
+```
+
+To see the feed, open **Image Display** from the Gazebo window's ⋮ plugin menu and pick
+the image topic, or list topics with `just run gz topic -l` (look for `.../image`).
+
 `shutdown` or Ctrl+C stops PX4. Set `HEADLESS=1` to run Gazebo without a window, and
 `PX4_SIM_MODEL` / `PX4_GZ_WORLD` to pick another model or world (see
 `scripts/px4-sim.sh`).
 
-The first `just sim` builds the `px4` image and takes a long time; run `just px4-build`
+The first `just sim` builds the `px4` image and takes a long time; run `just build px4`
 ahead of time if you prefer.
 
 ### Just recipes
@@ -108,20 +128,16 @@ ahead of time if you prefer.
 | Recipe | What it does |
 |---|---|
 | `just` | List recipes |
-| `just start` | Everything: containers, bridge in the background, dashboard, then the sim |
+| `just start [camera]` | Everything: containers, bridge in the background, dashboard, then the sim |
+| `just sim [camera]` | Start `px4` and launch PX4 SITL + Gazebo (x500), optionally with a camera |
+| `just bridge` | Run the FastAPI bridge (telemetry + missions) in the foreground inside `px4` |
 | `just bridge-logs` | Follow the background bridge's log |
-| `just sim` | Start `px4` and launch PX4 SITL + Gazebo (x500) |
-| `just bridge` | Run the FastAPI bridge (telemetry + missions) inside `px4` |
-| `just test` | Run the Python tests inside `px4`, e.g. `just test -k mission` |
-| `just listen` | Print altitude (ft) and armed state once a second — quick ROS sanity check |
-| `just px4-build` / `px4-up` / `px4-shell` | Build / start / shell into the `px4` container |
-| `just up` / `shell` / `dev` | Start / shell into the lighter `sim` container (ROS + `px4_msgs`, no PX4) |
-| `just run <cmd>` | Run a command in `sim`, e.g. `just run ros2 topic list` |
-| `just ui-build` / `ui-up` / `ui-logs` / `ui-shell` | Build / start / tail / shell into the UI dev server |
+| `just test` | Run the Python tests locally, e.g. `just test -k mission` |
+| `just up [services]` / `down` / `ps` | Start (all by default) / stop and remove / list containers and health |
+| `just logs [service]` / `shell [service]` | Follow logs / open a shell (`px4` by default, or `ui`) |
+| `just run <cmd>` | Run a command in `px4`, e.g. `just run gz topic -l` |
+| `just build [services]` / `rebuild [service]` | Build images / rebuild one without cache |
 | `just ui-install` | Reinstall UI deps into the `node_modules` volume after `package.json` changes |
-| `just logs` / `ps` | Follow `sim` logs / show all containers and health |
-| `just down` | Stop and remove containers |
-| `just rebuild` | Rebuild the `sim` image without cache |
 | `just clean` | Remove containers, volumes and locally built images |
 
 ## API
@@ -254,7 +270,7 @@ Altitude is always shown as metres and feet (`src/units.ts`).
 
 ```
 .
-├── compose.yaml          # services: sim, px4, ui
+├── compose.yaml          # services: px4, ui
 ├── Dockerfile            # targets: base → sim (ROS 2 + px4_msgs + uv venv) → px4 (PX4 + Gazebo + DDS agent)
 ├── Justfile              # task runner
 ├── pyproject.toml        # Python deps (uv); uv.lock resolves for linux/x86_64
@@ -265,7 +281,6 @@ Altitude is always shown as metres and feet (`src/units.ts`).
     ├── api/app.py            # FastAPI app under /api/{API_VERSION}: health, telemetry WS, missions
     ├── services/telemetry.py # TelemetryNode: subscribes to PX4 topics, maps them to Telemetry
     ├── services/mission.py   # MissionService: MAVSDK link to PX4; upload/start/pause/home
-    ├── services/listener.py  # minimal ROS listener (altitude + armed), used by `just listen`
     ├── schemas/              # wire-format pydantic models (telemetry, mission, geo)
     ├── functions/logger.py   # Logfire or rotating-file logging
     ├── functions/geo.py      # haversine distance (waypoint range check)
