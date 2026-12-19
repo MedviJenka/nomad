@@ -65,6 +65,10 @@ sim: px4-up
 listen:
     docker compose exec px4 bash -ic "python -m src.services.listener"
 
+# Stream sim telemetry to the UI on ws://localhost:8000/ws/telemetry (run while `just sim` is up)
+bridge:
+    docker compose exec px4 bash -ic "uv sync --frozen --no-install-project --quiet && uvicorn src.api.app:app --host 0.0.0.0 --port 8000"
+
 # Open a shell in the px4 container
 px4-shell:
     docker compose exec px4 bash

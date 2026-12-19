@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from functools import cache
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Optional
 import logfire
 from settings import Config
 
@@ -16,7 +16,7 @@ LOG_FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
 
 
 @cache
-def _logfire() -> logfire.Logfire | None:
+def _logfire() -> Optional[logfire.Logfire]:
     """Configured once per process, on first use; ``None`` when no token is set (file fallback)."""
     token = Config.LOGFIRE_TOKEN.get_secret_value()
     if not token:

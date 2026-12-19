@@ -1,5 +1,6 @@
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from px4_msgs.msg import VehicleLocalPosition, VehicleStatus
 from src.functions.logger import Logger
 
@@ -11,7 +12,7 @@ class DroneListener(Node):
 
     def __init__(self) -> None:
         super().__init__('listener')
-        qos = 10
+        qos = qos_profile_sensor_data  # PX4 publishes best-effort
         self.create_subscription(VehicleLocalPosition, '/fmu/out/vehicle_local_position_v1', self.on_position, qos)
         self.create_subscription(VehicleStatus, '/fmu/out/vehicle_status_v1', self.on_status, qos)
         self.height = 0.0

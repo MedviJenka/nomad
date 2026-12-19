@@ -39,6 +39,8 @@ services:
     build:
       context: .
       target: px4
+    ports:
+      - "127.0.0.1:8000:8000"  # telemetry bridge for the UI (`just bridge`), localhost only
     devices:
       - /dev/dxg  # WSL GPU (D3D12) for hardware-accelerated Gazebo
     environment:
