@@ -1,41 +1,14 @@
 name: simulator
 
-# Shared settings for the Python/ROS containers (sim, px4).
-x-ros-service: &ros-service
-  env_file:
-    - path: .env
-      required: false
-  init: true        # reap zombies and forward signals to the shell
-  stdin_open: true
-  tty: true
-
-x-project-volumes: &project-volumes
-  - type: bind
-    source: .
-    target: /project
-  # Keep the host's Windows .venv out of the Linux container
-  - type: volume
-    target: /project/.venv
-
 services:
-  sim:
-    <<: *ros-service
-    build:
-      context: .
-      target: sim
-    volumes: *project-volumes
-    healthcheck:
-      # The ROS env and the PX4 message bindings import.
-      test: ["CMD", "bash", "-c", "source /root/ws/install/setup.bash && python -c 'import rclpy, px4_msgs'"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-      start_interval: 5s
-
 
   px4:  # <----- PX4 SITL + Gazebo, with the GUI shown on Windows through WSLg.
-    <<: *ros-service
+    env_file:
+      - path: .env
+        required: false
+    init: true        # reap zombies and forward signals to the shell
+    stdin_open: true
+    tty: true
     build:
       context: .
       target: px4
