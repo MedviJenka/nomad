@@ -65,7 +65,7 @@ sim: px4-up
 # start the UI on http://localhost:3000 and launch the sim (leaves you at pxh>; `just down` stops all)
 start:
     docker compose up -d --build px4 ui
-    docker compose exec px4 bash -c "pkill -f 'uvicorn src.api.app' || true"
+    docker compose exec px4 bash -c "pkill -f '[u]vicorn src.api.app' || true"
     docker compose exec -d px4 bash -ic "uv sync --frozen --no-install-project --quiet && uvicorn src.api.app:app --host 0.0.0.0 --port 8000 > /tmp/bridge.log 2>&1"
     @echo "Bridge: http://localhost:8000/api/v1 (logs: just bridge-logs)  UI: http://localhost:3000 (first start takes ~1 min)"
     docker compose exec px4 bash /project/scripts/px4-sim.sh
