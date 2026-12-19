@@ -5,3 +5,4 @@ bash.exe.stackdump
 src/__pycache__/__init__.cpython-314.pyc
 src/functions/__pycache__/
 __pycache__/settings.cpython-314.pyc
+.gstack/

@@ -1,101 +1,140 @@
-"""ROS 2 node that turns PX4's uORB topics into the UI's ``Telemetry`` sample (src/client/src/types/telemetry.ts)."""
+"""Turns MAVSDK telemetry streams into the UI's ``Telemetry`` sample (src/client/src/types/telemetry.ts)."""
 import math
 import threading
 import time
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from pydantic import ValidationError
-from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
-from px4_msgs.msg import BatteryStatus, VehicleGlobalPosition, VehicleLocalPosition, VehicleStatus
+from mavsdk import System
+from mavsdk.plugins.telemetry import Battery, FlightMode, Heading, HomePosition, Position, VelocityNed
+from mavsdk.plugins.telemetry import Telemetry as TelemetryPlugin
+from src.functions.logger import Logger
 from src.schemas import GeoPoint, Telemetry
 
 
-def px4_topic(name: str, message_type: type) -> str:
-    """PX4 suffixes versioned messages with ``_v<N>`` (e.g. vehicle_status_v1); read N from the message itself."""
-    version = getattr(message_type, 'MESSAGE_VERSION', 0)
-    return f'/fmu/out/{name}_v{version}' if version else f'/fmu/out/{name}'
+log = Logger(name='telemetry')
+
+# MAVSDK flight-mode names that differ from the ones the UI expects (PX4 nav-state names).
+WARN_EVERY_S = 5.0
+
+MODE_NAMES = {FlightMode.RETURN_TO_LAUNCH: 'RTL', FlightMode.HOLD: 'LOITER'}
 
 
-def _nav_state_names() -> dict[int, str]:
-    """VehicleStatus.NAVIGATION_STATE_* constants -> short names like MISSION, LAND, POSCTL."""
-    names: dict[int, str] = {}
-    for attr in dir(type(VehicleStatus)):  # rclpy exposes message constants on the metaclass
-        if attr.startswith('NAVIGATION_STATE_') and attr != 'NAVIGATION_STATE_MAX':
-            names.setdefault(getattr(VehicleStatus, attr), attr.removeprefix('NAVIGATION_STATE_').removeprefix('AUTO_'))
-    return names
-
-
-NAV_STATES = _nav_state_names()
-
-
-class TelemetryNode(Node):
-    """Keeps the latest PX4 messages; ``snapshot()`` is safe to call from another thread."""
+class TelemetryService:
+    """Keeps the latest value of each stream; ``snapshot()`` is safe to call from any thread."""
 
     def __init__(self) -> None:
-        super().__init__('telemetry_bridge')
         self._lock = threading.Lock()
         self._seq = 0
-        self._global: Optional[VehicleGlobalPosition] = None
-        self._local: Optional[VehicleLocalPosition] = None
-        self._status: Optional[VehicleStatus] = None
-        self._battery: Optional[BatteryStatus] = None
-        # PX4 publishes best-effort; a reliable (default) subscriber would never match it.
-        for message_type, name, attr in (
-            (VehicleGlobalPosition, 'vehicle_global_position', '_global'),
-            (VehicleLocalPosition, 'vehicle_local_position', '_local'),
-            (VehicleStatus, 'vehicle_status', '_status'),
-            (BatteryStatus, 'battery_status', '_battery'),
-        ):
-            topic = px4_topic(name, message_type)
-            self.create_subscription(message_type, topic, self._store(attr), qos_profile_sensor_data)
-            self.get_logger().info(f'subscribed to {topic}')
+        self._plugin: Optional[TelemetryPlugin] = None
+        self._stopped = False
+        self._position: Optional[Position] = None
+        self._velocity: Optional[VelocityNed] = None
+        self._heading: Optional[Heading] = None
+        self._home: Optional[HomePosition] = None
+        self._armed = False
+        self._mode: Optional[FlightMode] = None
+        self._battery: Optional[Battery] = None
+        self._last_warning = 0.0
 
-    def _store(self, attr: str):
-        def callback(message: Any) -> None:
+    # --- lifecycle -----------------------------------------------------------
+
+    def attach(self, system: System) -> None:
+        """Subscribe to PX4's streams; called by ``VehicleLink`` once PX4 is found."""
+        plugin = TelemetryPlugin(system)
+        plugin.subscribe_position(self._store('_position'))
+        plugin.subscribe_velocity_ned(self._store('_velocity'))
+        plugin.subscribe_heading(self._store('_heading'))
+        plugin.subscribe_home(self._store('_home'))
+        plugin.subscribe_armed(self._store('_armed'))
+        plugin.subscribe_flight_mode(self._store('_mode'))
+        plugin.subscribe_battery(self._store('_battery'))
+        with self._lock:
+            if self._stopped:
+                plugin.destroy()
+                return
+            self._plugin = plugin
+
+    def stop(self) -> None:
+        with self._lock:
+            self._stopped = True
+            plugin, self._plugin = self._plugin, None
+        if plugin is not None:
+            plugin.destroy()
+
+    def _store(self, attr: str) -> Callable[[Any, Any], None]:
+        def callback(value: Any, _user_data: Any) -> None:
             with self._lock:
-                setattr(self, attr, message)
+                setattr(self, attr, value)
                 self._seq += 1
         return callback
+
+    # --- state ---------------------------------------------------------------
 
     def snapshot(self) -> tuple[int, Optional[Telemetry]]:
         """``(sequence, sample)``; the sequence changes whenever PX4 sent something new. ``None`` until a valid fix."""
         with self._lock:
-            seq, g, local, status, battery = self._seq, self._global, self._local, self._status, self._battery
-        if g is None or local is None or not getattr(g, 'lat_lon_valid', True):
+            seq = self._seq
+            position, velocity, heading, home = self._position, self._velocity, self._heading, self._home
+            armed, mode, battery = self._armed, self._mode, self._battery
+        if position is None or not all(map(math.isfinite, (position.latitude_deg, position.longitude_deg, position.relative_altitude_m))):
             return seq, None
         try:
-            return seq, to_telemetry(g, local, status, battery, now_ms=int(time.time() * 1000))
+            return seq, to_telemetry(position, velocity, heading, home, armed, mode, battery, now_ms=int(time.time() * 1000))
         except ValidationError as error:
-            self.get_logger().warning(f'dropping invalid telemetry: {error}', throttle_duration_sec=5.0)
+            if time.monotonic() - self._last_warning > WARN_EVERY_S:  # snapshot() runs at SEND_HZ per client
+                self._last_warning = time.monotonic()
+                log.fire('dropping invalid telemetry', level='warning', error=str(error))
             return seq, None
 
 
-def _heading_deg(radians: float) -> float:
-    """PX4 heading (-pi..pi, NED) -> 0..360; ``% 360`` alone can return 360.0 for tiny negatives."""
-    if not math.isfinite(radians):
+def _finite_or(value: float, default: float) -> float:
+    return value if math.isfinite(value) else default
+
+
+def _heading_deg(degrees: float) -> float:
+    """Normalise to 0..360; ``% 360`` alone can return 360.0 for tiny negatives."""
+    if not math.isfinite(degrees):
         return 0.0
-    degrees = math.degrees(radians) % 360
+    degrees %= 360
     return 0.0 if degrees >= 360 else degrees
 
 
+def _home_point(home: Optional[HomePosition]) -> Optional[GeoPoint]:
+    if home is None or not (math.isfinite(home.latitude_deg) and math.isfinite(home.longitude_deg)):
+        return None
+    return GeoPoint(lat=home.latitude_deg, lon=home.longitude_deg)
+
+
+def _battery_pct(battery: Optional[Battery]) -> Optional[float]:
+    if battery is None or not math.isfinite(battery.remaining_percent) or battery.remaining_percent < 0:
+        return None
+    return round(min(battery.remaining_percent, 100.0), 1)  # MAVSDK reports 0..100
+
+
 def to_telemetry(
-    g: VehicleGlobalPosition,
-    local: VehicleLocalPosition,
-    status: Optional[VehicleStatus],
-    battery: Optional[BatteryStatus],
-    now_ms: int,
+    position:  Position,
+    velocity:  Optional[VelocityNed],
+    heading:   Optional[Heading],
+    home:      Optional[HomePosition],
+    armed:     bool,
+    mode:      Optional[FlightMode],
+    battery:   Optional[Battery],
+    now_ms:    int,
 ) -> Telemetry:
-    """Map the latest PX4 messages to the wire schema; raises ``ValidationError`` on out-of-range values."""
+    """Map the latest MAVSDK values to the wire schema; raises ``ValidationError`` on out-of-range values."""
+    north = _finite_or(velocity.north_m_s, 0.0) if velocity else 0.0
+    east = _finite_or(velocity.east_m_s, 0.0) if velocity else 0.0
+    down = _finite_or(velocity.down_m_s, 0.0) if velocity else 0.0
     return Telemetry(
         t=now_ms,
-        lat=g.lat,
-        lon=g.lon,
-        alt_m=-local.z,  # NED: z is down from the local origin (home)
-        heading_deg=_heading_deg(local.heading),
-        ground_speed_mps=math.hypot(local.vx, local.vy),
-        vertical_speed_mps=-local.vz,
-        armed=status is not None and status.arming_state == VehicleStatus.ARMING_STATE_ARMED,
-        mode=NAV_STATES.get(status.nav_state, str(status.nav_state)) if status else 'UNKNOWN',
-        battery_pct=round(min(battery.remaining, 1.0) * 100, 1) if battery and battery.remaining >= 0 else None,
-        home=GeoPoint(lat=local.ref_lat, lon=local.ref_lon) if local.xy_global else None,
+        lat=position.latitude_deg,
+        lon=position.longitude_deg,
+        alt_m=position.relative_altitude_m,  # above home
+        heading_deg=_heading_deg(heading.heading_deg) if heading else 0.0,
+        ground_speed_mps=math.hypot(north, east),
+        vertical_speed_mps=-down,  # NED: down is positive
+        armed=armed,
+        mode=MODE_NAMES.get(mode, mode.name) if mode is not None else 'UNKNOWN',
+        battery_pct=_battery_pct(battery),
+        home=_home_point(home),
     )

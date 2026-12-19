@@ -61,13 +61,26 @@ sim: px4-up
     docker compose up -d --build
     docker compose exec px4 bash /project/scripts/px4-sim.sh
 
-# Run the drone listener next to the simulator (in another terminal)
-listen:
-    docker compose exec px4 bash -ic "python -m src.services.listener"
+# Everything in one go: build/start the containers, run the bridge in the background,
+# start the UI on http://localhost:3000 and launch the sim (leaves you at pxh>; `just down` stops all)
+start:
+    docker compose up -d --build px4 ui
+    docker compose exec px4 bash -c "pkill -f 'uvicorn src.api.app' || true"
+    docker compose exec -d px4 bash -ic "uv sync --frozen --no-install-project --quiet && uvicorn src.api.app:app --host 0.0.0.0 --port 8000 > /tmp/bridge.log 2>&1"
+    @echo "Bridge: http://localhost:8000/api/v1 (logs: just bridge-logs)  UI: http://localhost:3000 (first start takes ~1 min)"
+    docker compose exec px4 bash /project/scripts/px4-sim.sh
 
-# Stream sim telemetry to the UI on ws://localhost:8000/ws/telemetry (run while `just sim` is up)
+# Follow the background bridge's log (started by `just start`)
+bridge-logs:
+    docker compose exec px4 tail -f /tmp/bridge.log
+
+# Telemetry + mission API on http://localhost:8000/api/v1 (WebSocket: /api/v1/ws/telemetry); run while `just sim` is up
 bridge:
     docker compose exec px4 bash -ic "uv sync --frozen --no-install-project --quiet && uvicorn src.api.app:app --host 0.0.0.0 --port 8000"
+
+# Run the Python tests locally (Windows, Linux or macOS; no container needed)
+test *args:
+    uv run pytest -q {{args}}
 
 # Open a shell in the px4 container
 px4-shell:
