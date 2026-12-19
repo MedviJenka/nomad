@@ -35,6 +35,9 @@ services:
         target: /project
       - type: volume
         target: /project/.venv
+      - type: volume  # <----- Gazebo Fuel model cache (people/cars in the patrol world), kept across restarts
+        source: gz-fuel
+        target: /root/.gz/fuel
       # WSLg display sockets, as exposed by Docker Desktop
       - type: bind
         source: /run/desktop/mnt/host/wslg/.X11-unix
@@ -87,3 +90,4 @@ services:
 
 volumes:
   ui-node-modules:
+  gz-fuel:

@@ -1,4 +1,4 @@
-"""Streams PX4 telemetry to the React UI and flies routes drawn on its map.
+"""Streams PX4 telemetry and the AI-annotated camera feed to the React UI, and flies routes drawn on its map.
 
 Talks to PX4 over MAVLink only (MAVSDK); run where PX4's UDP 14540 link reaches: ``just bridge``.
 Every endpoint lives under ``/api/{API_VERSION}``.
@@ -6,21 +6,28 @@ Every endpoint lives under ``/api/{API_VERSION}``.
 import asyncio
 from contextlib import asynccontextmanager, contextmanager
 from collections.abc import AsyncIterator, Iterator
-from fastapi import APIRouter, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from typing import Optional
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from mavsdk.plugins.action import ActionError
 from mavsdk.plugins.mission import MissionError
 from settings import Config
 from src.functions.geo import distance_m
 from src.functions.logger import Logger
-from src.schemas import Health, MissionPlan, MissionStatus
+from src.schemas import GeoPoint, Health, MissionPlan, MissionStatus, VisionEvent
 from src.schemas.mission import MAX_RANGE_M
 from src.services.mission import MissionService, VehicleNotLinked
 from src.services.link import VehicleLink
 from src.services.telemetry import TelemetryService
+from src.services.camera import CameraService
+from src.services.vision import VisionService
 
 
 SEND_HZ = 20
+VISION_HZ = 5
+STREAM_POLL_S = 1 / 30
+STREAM_BOUNDARY = 'frame'
 
 # The React dev server (`just ui-up`) calls this API from another port.
 UI_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000']
@@ -37,15 +44,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     missions = MissionService()
     link = VehicleLink()
     link.start(telemetry.attach, missions.attach)
+    camera = CameraService()
+    camera.start()
+    vision = VisionService(frames=camera.latest, position=lambda: drone_position(telemetry))
+    vision.start()
     app.state.telemetry = telemetry
     app.state.missions = missions
+    app.state.vision = vision
 
     try:
         yield
     finally:
+        vision.stop()
+        camera.stop()
         missions.stop()
         telemetry.stop()
         link.stop()
+
+
+def drone_position(telemetry: TelemetryService) -> Optional[tuple[GeoPoint, float]]:
+    """Where the drone is, to pin alerts on the map."""
+    _, sample = telemetry.snapshot()
+    return (GeoPoint(lat=sample.lat, lon=sample.lon), sample.alt_m) if sample is not None else None
 
 
 @contextmanager
@@ -131,6 +151,55 @@ def go_home(request: Request) -> MissionStatus:
         raise HTTPException(status_code=409, detail='Drone is not armed; nothing to return from')
     with px4_errors():
         return request.app.state.missions.go_home()
+
+
+# --- camera + AI vision ----------------------------------------------------------
+
+@router.get('/camera/stream')
+async def camera_stream(request: Request) -> StreamingResponse:
+    """Annotated camera feed as MJPEG: works directly as ``<img src>``, no player needed."""
+    vision: VisionService = request.app.state.vision
+
+    async def frames() -> AsyncIterator[bytes]:
+        last_seq = -1
+        while not await request.is_disconnected():
+            seq, jpeg = vision.jpeg()
+            if jpeg is not None and seq != last_seq:
+                last_seq = seq
+                head = f'--{STREAM_BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n'
+                yield head.encode() + jpeg + b'\r\n'
+            await asyncio.sleep(STREAM_POLL_S)
+
+    return StreamingResponse(frames(), media_type=f'multipart/x-mixed-replace; boundary={STREAM_BOUNDARY}',
+                             headers={'Cache-Control': 'no-store'})
+
+
+@router.websocket('/ws/vision')
+async def vision_state(ws: WebSocket) -> None:
+    """Camera/detector status and the latest detections at ``VISION_HZ``."""
+    await ws.accept()
+    vision: VisionService = ws.app.state.vision
+    try:
+        while True:
+            await ws.send_text(vision.state().model_dump_json())
+            await asyncio.sleep(1 / VISION_HZ)
+    except WebSocketDisconnect:
+        pass
+
+
+@router.get('/vision/events')
+def vision_events(request: Request) -> list[VisionEvent]:
+    """Recent alerts, newest first (kept in memory, last 50)."""
+    return request.app.state.vision.events()
+
+
+@router.get('/vision/events/{event_id}/snapshot', response_class=Response, responses={200: {'content': {'image/jpeg': {}}}})
+def vision_snapshot(event_id: int, request: Request) -> Response:
+    """The annotated frame that triggered an alert."""
+    jpeg = request.app.state.vision.snapshot(event_id)
+    if jpeg is None:
+        raise HTTPException(status_code=404, detail=f'No snapshot for event {event_id}')
+    return Response(content=jpeg, media_type='image/jpeg', headers={'Cache-Control': 'max-age=3600'})
 
 
 app = FastAPI(title='Drone', lifespan=lifespan)

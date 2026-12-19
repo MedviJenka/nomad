@@ -4,6 +4,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { Telemetry } from '../types/telemetry';
 import type { Waypoint } from '../types/mission';
+import type { VisionEvent } from '../types/vision';
 import { MAX_WAYPOINTS } from '../types/mission';
 import { HOME } from '../hooks/useTelemetry';
 import { formatAltitude } from '../units';
@@ -23,6 +24,7 @@ const TRAIL_SHADOW_SOURCE = 'trail-shadow';
 const DRONE_SOURCE = 'drone';
 const DRONE_ICON = 'drone-arrow';
 const ROUTE_SOURCE = 'route';
+const NO_ALERTS: VisionEvent[] = [];
 
 // Flown-path colour: magenta like an aviation course line, or cyan.
 const PATH_COLORS = { Magenta: '#ff2bd6', Cyan: '#4cc9f0' } as const;
@@ -61,6 +63,8 @@ interface Props {
   defaultAltM: number;
   /** Index of the waypoint PX4 is flying to, highlighted on the map. */
   currentIndex: number | null;
+  /** AI alerts, pinned where the drone was when each fired. */
+  alerts?: VisionEvent[];
 }
 
 function lineGeoJSON(points: { lat: number; lon: number }[]): Feature<LineString> {
@@ -263,12 +267,13 @@ function applyTerrain(map: mapboxgl.Map, enabled: boolean) {
 }
 
 export default function MapView({
-  latest, history, route, onRouteChange, planning, onPlanningChange, defaultAltM, currentIndex,
+  latest, history, route, onRouteChange, planning, onPlanningChange, defaultAltM, currentIndex, alerts = NO_ALERTS,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const homeRef = useRef<mapboxgl.Marker | null>(null);
   const waypointMarkers = useRef<mapboxgl.Marker[]>([]);
+  const alertMarkers = useRef<mapboxgl.Marker[]>([]);
   const centered = useRef(false);
   const historyRef = useRef(history);
   historyRef.current = history;
@@ -388,6 +393,22 @@ export default function MapView({
       return marker;
     });
   }, [route, planning, currentIndex]);
+
+  // One "!" pin per AI alert, at the drone's position when it fired.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    alertMarkers.current.forEach((m) => m.remove());
+    alertMarkers.current = alerts.flatMap((e) => {
+      if (!e.position) return [];
+      const el = document.createElement('div');
+      el.className = `alert-marker${e.label === 'person' ? ' alert-marker-person' : ''}`;
+      el.textContent = '!';
+      el.title = `${e.label}${e.count > 1 ? ` ×${e.count}` : ''} · ${new Date(e.t).toLocaleTimeString()}`
+        + (e.altM !== null ? ` · ${formatAltitude(e.altM)}` : '');
+      return [new mapboxgl.Marker({ element: el }).setLngLat([e.position.lon, e.position.lat]).addTo(map)];
+    });
+  }, [alerts]);
 
   // Crosshair while planning, and stop following so the map stays put under the cursor.
   useEffect(() => {

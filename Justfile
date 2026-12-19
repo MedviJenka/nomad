@@ -4,7 +4,9 @@
 set shell := ["bash", "-cu"]
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
-bridge_cmd := "uv sync --frozen --no-install-project --quiet && uvicorn src.api.app:app --host 0.0.0.0 --port 8000"
+# The camera stream never ends on its own: without a graceful-shutdown timeout uvicorn
+# waits forever for an open dashboard to disconnect.
+bridge_cmd := "uv sync --frozen --no-install-project --quiet && uvicorn src.api.app:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 2"
 
 # List recipes
 default:
@@ -35,17 +37,7 @@ bridge-logs:
 
 # Run the Python tests locally (no container needed), e.g. `just test -k mission`
 test *args:
-    uv run pytest -q {{args}}
-
-# --- Containers (service: px4 or ui) ---
-
-# Start containers in the background (all by default), e.g. `just up ui`
-up *services:
-    docker compose up -d {{services}}
-
-# Stop and remove all containers
-down:
-    docker compose down
+    uv run pytest -n auto --dist loadscope -q {{args}}
 
 # Show every container and its health
 ps:
