@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Patrol world: PX4's default physics, light and origin, plus a small town for the AI
+  detector. Distances are metres from the takeoff point; +x = east, +y = north.
+  Models come from Gazebo Fuel; scripts/px4-sim.sh downloads them once (cached in a volume).
+
+  Map (roads 8 m wide):
+    North Street (y = 62) . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+      north of it: fire station + fire truck, police station, office, ambulance + medics
+    Farm (x -100..-35, y -5..45): barn, paddock with horses and a herd of farm animals
+    Parking lot (~35 m north of takeoff): cars and a pedestrian
+    Avenue (x = 25, N-S) . . . east of it: intruders by the fence (~40 m NE), a lone car
+      (~45 m E), roadworks, a gas station with cars
+    Main Street (y = -20): bus and bus stop, crossing pedestrians, walkers on the pavement
+      south of it: houses with front-yard trees (west), apartments and a school (east)
+
+  Fly a route over them at 10-20 m, e.g. ~40 m north then ~40 m east, and watch the Camera
+  panel. Detected: people, cars, trucks, buses (animals are drawn, not alerted on).
+-->
+<sdf version="1.9">
+  <world name="patrol">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <scene>
+      <grid>false</grid>
+      <ambient>0.4 0.4 0.4 1</ambient>
+      <background>0.6 0.75 0.9 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>1 1</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>600 600</size></plane></geometry>
+          <material>
+            <ambient>0.42 0.55 0.32 1</ambient>
+            <diffuse>0.42 0.55 0.32 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Roads, pavements, zebra crossings, the parking lot and concrete yards (visual only) -->
+    <model name="roads">
+      <static>true</static>
+      <link name="link">
+        <visual name="main_road"><pose>0 -20 0.015 0 0 0</pose><geometry><box><size>300 8 0.03</size></box></geometry><material><ambient>0.22 0.22 0.24 1</ambient><diffuse>0.22 0.22 0.24 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="main_line"><pose>0 -20 0.031 0 0 0</pose><geometry><box><size>300 0.15 0.002</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="main_walk_n"><pose>0 -15 0.01 0 0 0</pose><geometry><box><size>300 2 0.02</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="main_walk_s"><pose>0 -25 0.01 0 0 0</pose><geometry><box><size>300 2 0.02</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="north_road"><pose>0 62 0.015 0 0 0</pose><geometry><box><size>300 8 0.03</size></box></geometry><material><ambient>0.22 0.22 0.24 1</ambient><diffuse>0.22 0.22 0.24 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="north_line"><pose>0 62 0.031 0 0 0</pose><geometry><box><size>300 0.15 0.002</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="north_walk_n"><pose>0 67 0.01 0 0 0</pose><geometry><box><size>300 2 0.02</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="north_walk_s"><pose>0 57 0.01 0 0 0</pose><geometry><box><size>300 2 0.02</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="avenue_road"><pose>25 0 0.015 0 0 0</pose><geometry><box><size>8 300 0.03</size></box></geometry><material><ambient>0.22 0.22 0.24 1</ambient><diffuse>0.22 0.22 0.24 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="avenue_line"><pose>25 0 0.031 0 0 0</pose><geometry><box><size>0.15 300 0.002</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="avenue_walk_w"><pose>20 0 0.01 0 0 0</pose><geometry><box><size>2 300 0.02</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="avenue_walk_e"><pose>30 0 0.01 0 0 0</pose><geometry><box><size>2 300 0.02</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_w0"><pose>18.5 -23 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_e0"><pose>31.5 -23 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_w1"><pose>18.5 -21.8 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_e1"><pose>31.5 -21.8 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_w2"><pose>18.5 -20.6 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_e2"><pose>31.5 -20.6 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_w3"><pose>18.5 -19.4 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_e3"><pose>31.5 -19.4 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_w4"><pose>18.5 -18.2 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_e4"><pose>31.5 -18.2 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_w5"><pose>18.5 -17 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_main_e5"><pose>31.5 -17 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_w0"><pose>18.5 59 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_e0"><pose>31.5 59 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_w1"><pose>18.5 60.2 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_e1"><pose>31.5 60.2 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_w2"><pose>18.5 61.4 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_e2"><pose>31.5 61.4 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_w3"><pose>18.5 62.6 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_e3"><pose>31.5 62.6 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_w4"><pose>18.5 63.8 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_e4"><pose>31.5 63.8 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_w5"><pose>18.5 65 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="zebra_north_e5"><pose>31.5 65 0.032 0 0 0</pose><geometry><box><size>3 0.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="lot"><pose>0 35 0.016 0 0 0</pose><geometry><box><size>28 16 0.032</size></box></geometry><material><ambient>0.28 0.28 0.3 1</ambient><diffuse>0.28 0.28 0.3 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="lot_drive"><pose>17.5 35 0.016 0 0 0</pose><geometry><box><size>7 6 0.032</size></box></geometry><material><ambient>0.28 0.28 0.3 1</ambient><diffuse>0.28 0.28 0.3 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="bay_0"><pose>-15 35 0.033 0 0 0</pose><geometry><box><size>0.12 5.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="bay_1"><pose>-9 35 0.033 0 0 0</pose><geometry><box><size>0.12 5.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="bay_2"><pose>-3 35 0.033 0 0 0</pose><geometry><box><size>0.12 5.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="bay_3"><pose>3.5 35 0.033 0 0 0</pose><geometry><box><size>0.12 5.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="bay_4"><pose>10 35 0.033 0 0 0</pose><geometry><box><size>0.12 5.5 0.002</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="gas_apron"><pose>102 14 0.016 0 0 0</pose><geometry><box><size>34 28 0.032</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="fire_yard"><pose>-60 72 0.016 0 0 0</pose><geometry><box><size>30 12 0.032</size></box></geometry><material><ambient>0.62 0.62 0.6 1</ambient><diffuse>0.62 0.62 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+      </link>
+    </model>
+
+    <!-- Parking lot, ~35 m north of takeoff -->
+    <include><name>car_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Prius Hybrid</uri><pose>-6 35 0 0 0 0</pose><static>true</static></include>
+    <include><name>car_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/SUV</uri><pose>0 35 0 0 0 0</pose><static>true</static></include>
+    <include><name>truck_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pickup</uri><pose>7 36 0 0 0 0.3</pose><static>true</static></include>
+    <include><name>car_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Hatchback red</uri><pose>-12 35 0 0 0 1.57</pose><static>true</static></include>
+    <include><name>car_5</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Hatchback</uri><pose>12.5 35 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>person_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Casual female</uri><pose>3 30 0 0 0 -1.2</pose><static>true</static></include>
+    <include><name>person_5</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Male visitor</uri><pose>-9 30 0 0 0 0.4</pose><static>true</static></include>
+
+    <!-- Intruders by the east fence, ~40 m north-east -->
+    <include><name>person_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Standing person</uri><pose>40 42 0 0 0 2.5</pose><static>true</static></include>
+    <include><name>person_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Male visitor</uri><pose>43 40 0 0 0 3</pose><static>true</static></include>
+    <include><name>fence_east_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey Barrier</uri><pose>47 46 0 0 0 0</pose><static>true</static></include>
+    <include><name>fence_east_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey Barrier</uri><pose>51.2 46 0 0 0 0</pose><static>true</static></include>
+    <include><name>fence_east_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey Barrier</uri><pose>55.4 46 0 0 0 0</pose><static>true</static></include>
+
+    <!-- Lone vehicle and person, ~45 m east -->
+    <include><name>car_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Hatchback blue</uri><pose>45 0 0 0 0 1.57</pose><static>true</static></include>
+    <include><name>person_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Walking person</uri><pose>48 -6 0 0 0 0.8</pose><static>true</static></include>
+
+    <!-- Roadworks east of the Avenue -->
+    <include><name>cone_0</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Construction Cone</uri><pose>36 18 0 0 0 0</pose><static>true</static></include>
+    <include><name>cone_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Construction Cone</uri><pose>38 22 0 0 0 0</pose><static>true</static></include>
+    <include><name>cone_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Construction Cone</uri><pose>40 26 0 0 0 0</pose><static>true</static></include>
+    <include><name>cone_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Construction Cone</uri><pose>36 28 0 0 0 0</pose><static>true</static></include>
+    <include><name>barrel_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Construction Barrel</uri><pose>42 18 0 0 0 0</pose><static>true</static></include>
+    <include><name>barrel_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Construction Barrel</uri><pose>43 21 0 0 0 0</pose><static>true</static></include>
+    <include><name>dumpster_works</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Dumpster</uri><pose>52 24 0 0 0 1.57</pose><static>true</static></include>
+    <include><name>worker_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Standing person</uri><pose>46 22 0 0 0 -2</pose><static>true</static></include>
+
+    <!-- Gas station, ~95 m east -->
+    <model name="gas_station"><static>true</static><pose>95 15 0 0 0 1.57</pose><link name="link"><collision name="collision"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Gas Station/tip/files/meshes/gas_station.dae</uri><scale>1 1 1</scale></mesh></geometry></collision><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Gas Station/tip/files/meshes/gas_station.dae</uri><scale>1 1 1</scale></mesh></geometry><material><diffuse>1 1 1 1</diffuse><specular>0.2 0.2 0.2 1</specular><pbr><metal><albedo_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Gas Station/tip/files/materials/textures/GasStation_Diffuse.png</albedo_map><metalness>0</metalness><roughness>0.8</roughness></metal></pbr></material></visual></link></model>
+    <include><name>car_6</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Hatchback red</uri><pose>88 4 0 0 0 0</pose><static>true</static></include>
+    <include><name>car_7</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/SUV</uri><pose>104 2 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>person_6</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Walking person</uri><pose>92 2 0 0 0 1.2</pose><static>true</static></include>
+
+    <!-- Farm, west: barn, fenced paddock, horses and a herd (scaled-up scanned figurines) -->
+    <model name="farm">
+      <static>true</static>
+      <link name="link">
+        <visual name="fence_s"><pose>-57.5 -5 0.6 0 0 0</pose><geometry><box><size>45 0.12 1.2</size></box></geometry><material><ambient>0.45 0.3 0.15 1</ambient><diffuse>0.45 0.3 0.15 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="fence_s_c"><pose>-57.5 -5 0.6 0 0 0</pose><geometry><box><size>45 0.12 1.2</size></box></geometry></collision>
+        <visual name="fence_n"><pose>-57.5 45 0.6 0 0 0</pose><geometry><box><size>45 0.12 1.2</size></box></geometry><material><ambient>0.45 0.3 0.15 1</ambient><diffuse>0.45 0.3 0.15 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="fence_n_c"><pose>-57.5 45 0.6 0 0 0</pose><geometry><box><size>45 0.12 1.2</size></box></geometry></collision>
+        <visual name="fence_w"><pose>-80 20 0.6 0 0 0</pose><geometry><box><size>0.12 50 1.2</size></box></geometry><material><ambient>0.45 0.3 0.15 1</ambient><diffuse>0.45 0.3 0.15 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="fence_w_c"><pose>-80 20 0.6 0 0 0</pose><geometry><box><size>0.12 50 1.2</size></box></geometry></collision>
+        <visual name="fence_e1"><pose>-35 5 0.6 0 0 0</pose><geometry><box><size>0.12 20 1.2</size></box></geometry><material><ambient>0.45 0.3 0.15 1</ambient><diffuse>0.45 0.3 0.15 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="fence_e1_c"><pose>-35 5 0.6 0 0 0</pose><geometry><box><size>0.12 20 1.2</size></box></geometry></collision>
+        <visual name="fence_e2"><pose>-35 35 0.6 0 0 0</pose><geometry><box><size>0.12 20 1.2</size></box></geometry><material><ambient>0.45 0.3 0.15 1</ambient><diffuse>0.45 0.3 0.15 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="fence_e2_c"><pose>-35 35 0.6 0 0 0</pose><geometry><box><size>0.12 20 1.2</size></box></geometry></collision>
+        <visual name="paddock_dirt"><pose>-57.5 20 0.004 0 0 0</pose><geometry><box><size>44 49 0.008</size></box></geometry><material><ambient>0.5 0.42 0.3 1</ambient><diffuse>0.5 0.42 0.3 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="barn"><pose>-97 20 3.5 0 0 0</pose><geometry><box><size>14 10 7</size></box></geometry><material><ambient>0.6 0.12 0.1 1</ambient><diffuse>0.6 0.12 0.1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="barn_c"><pose>-97 20 3.5 0 0 0</pose><geometry><box><size>14 10 7</size></box></geometry></collision>
+        <visual name="barn_roof"><pose>-97 20 7.3 0 0 0</pose><geometry><box><size>15 11 0.6</size></box></geometry><material><ambient>0.25 0.25 0.27 1</ambient><diffuse>0.25 0.25 0.27 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="barn_roof_c"><pose>-97 20 7.3 0 0 0</pose><geometry><box><size>15 11 0.6</size></box></geometry></collision>
+        <visual name="barn_door"><pose>-89.95 20 2 0 0 0</pose><geometry><box><size>0.1 4 4</size></box></geometry><material><ambient>0.85 0.85 0.8 1</ambient><diffuse>0.85 0.85 0.8 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <visual name="hay_1"><pose>-88 30 0.6 0 0 0</pose><geometry><box><size>1.6 1.2 1.2</size></box></geometry><material><ambient>0.85 0.72 0.35 1</ambient><diffuse>0.85 0.72 0.35 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="hay_1_c"><pose>-88 30 0.6 0 0 0</pose><geometry><box><size>1.6 1.2 1.2</size></box></geometry></collision>
+        <visual name="hay_2"><pose>-88 32 0.6 0 0 0</pose><geometry><box><size>1.6 1.2 1.2</size></box></geometry><material><ambient>0.85 0.72 0.35 1</ambient><diffuse>0.85 0.72 0.35 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="hay_2_c"><pose>-88 32 0.6 0 0 0</pose><geometry><box><size>1.6 1.2 1.2</size></box></geometry></collision>
+        <visual name="hay_3"><pose>-88 31 1.8 0 0 0</pose><geometry><box><size>1.6 1.2 1.2</size></box></geometry><material><ambient>0.85 0.72 0.35 1</ambient><diffuse>0.85 0.72 0.35 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="hay_3_c"><pose>-88 31 1.8 0 0 0</pose><geometry><box><size>1.6 1.2 1.2</size></box></geometry></collision>
+        <visual name="trough"><pose>-45 18 0.35 0 0 0</pose><geometry><box><size>3 0.8 0.7</size></box></geometry><material><ambient>0.4 0.4 0.42 1</ambient><diffuse>0.4 0.4 0.42 1</diffuse><specular>0.05 0.05 0.05 1</specular></material></visual>
+        <collision name="trough_c"><pose>-45 18 0.35 0 0 0</pose><geometry><box><size>3 0.8 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="horse_1"><static>true</static><pose>-60 10 0 0 0 0.5</pose><link name="link"><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/GoogleResearch/models/Breyer_Horse_Of_The_Year_2015/tip/files/meshes/model.obj</uri><scale>10.5 10.5 10.5</scale></mesh></geometry></visual></link></model>
+    <model name="horse_2"><static>true</static><pose>-50 26 0 0 0 2</pose><link name="link"><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/GoogleResearch/models/Breyer_Horse_Of_The_Year_2015/tip/files/meshes/model.obj</uri><scale>10.5 10.5 10.5</scale></mesh></geometry></visual></link></model>
+    <model name="horse_3"><static>true</static><pose>-68 33 0 0 0 -1</pose><link name="link"><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/GoogleResearch/models/Breyer_Horse_Of_The_Year_2015/tip/files/meshes/model.obj</uri><scale>10.5 10.5 10.5</scale></mesh></geometry></visual></link></model>
+    <model name="horse_4"><static>true</static><pose>-55 38 0 0 0 3</pose><link name="link"><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/GoogleResearch/models/Breyer_Horse_Of_The_Year_2015/tip/files/meshes/model.obj</uri><scale>10.5 10.5 10.5</scale></mesh></geometry></visual></link></model>
+    <model name="herd_1"><static>true</static><pose>-45 6 0 0 0 0.3</pose><link name="link"><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/GoogleResearch/models/FARM_ANIMAL/tip/files/meshes/model.obj</uri><scale>20 20 20</scale></mesh></geometry></visual></link></model>
+    <model name="herd_2"><static>true</static><pose>-72 16 0 0 0 2.4</pose><link name="link"><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/GoogleResearch/models/FARM_ANIMAL/tip/files/meshes/model.obj</uri><scale>20 20 20</scale></mesh></geometry></visual></link></model>
+    <include><name>truck_farm</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pickup</uri><pose>-92 4 0 0 0 1.57</pose><static>true</static></include>
+    <include><name>farmer</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Male visitor</uri><pose>-38 22 0 0 0 3.1</pose><static>true</static></include>
+
+    <!-- North Street civic block: fire station, police, office, ambulance -->
+    <include><name>fire_station</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire Station</uri><pose>-60 84 0 0 0 0</pose><static>true</static></include>
+    <include><name>fire_truck</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire truck</uri><pose>-52 72 0 0 0 0</pose><static>true</static></include>
+    <include><name>police_station</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Police station</uri><pose>-15 86 0 0 0 0</pose><static>true</static></include>
+    <include><name>office</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Office Building</uri><pose>55 88 0 0 0 0</pose><static>true</static></include>
+    <include><name>ambulance</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Ambulance</uri><pose>85 72 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>medic_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Nurse</uri><pose>88 75 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>medic_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Scrubs</uri><pose>82 76 0 0 0 -1.2</pose><static>true</static></include>
+    <include><name>person_7</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Casual female</uri><pose>-20 72 0 0 0 -1.57</pose><static>true</static></include>
+
+    <!-- Main Street: bus and stop, crossing pedestrians -->
+    <include><name>bus</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Bus</uri><pose>-30 -18 0 0 0 0</pose><static>true</static></include>
+    <include><name>bus_rider_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Standing person</uri><pose>-34 -14 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>bus_rider_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Male visitor</uri><pose>-31 -14.5 0 0 0 -1.4</pose><static>true</static></include>
+    <include><name>crossing_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Walking person</uri><pose>18.5 -18 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>car_8</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Hatchback blue</uri><pose>60 -22 0 0 0 0</pose><static>true</static></include>
+    <include><name>car_9</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Prius Hybrid</uri><pose>-70 -18 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>suv_avenue</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/SUV</uri><pose>27 -60 0 0 0 1.57</pose><static>true</static></include>
+
+    <!-- South of Main Street: houses (west), apartments and a school (east) -->
+    <model name="house_1"><static>true</static><pose>-110 -44 0 0 0 0</pose><link name="link"><collision name="collision"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 1/tip/files/meshes/house_1.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry></collision><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 1/tip/files/meshes/house_1.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry><material><diffuse>1 1 1 1</diffuse><specular>0.2 0.2 0.2 1</specular><pbr><metal><albedo_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 1/tip/files/materials/textures/House_1_Diffuse.png</albedo_map><metalness>0</metalness><roughness>0.8</roughness></metal></pbr></material></visual></link></model>
+    <model name="house_2"><static>true</static><pose>-80 -44 0 0 0 0</pose><link name="link"><collision name="collision"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 2/tip/files/meshes/house_2.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry></collision><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 2/tip/files/meshes/house_2.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry><material><diffuse>1 1 1 1</diffuse><specular>0.2 0.2 0.2 1</specular><pbr><metal><albedo_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 2/tip/files/materials/textures/House_2_Diffuse.png</albedo_map><metalness>0</metalness><roughness>0.8</roughness></metal></pbr></material></visual></link></model>
+    <model name="house_3"><static>true</static><pose>-50 -44 0 0 0 0</pose><link name="link"><collision name="collision"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 3/tip/files/meshes/house_3.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry></collision><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 3/tip/files/meshes/house_3.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry><material><diffuse>1 1 1 1</diffuse><specular>0.2 0.2 0.2 1</specular><pbr><metal><albedo_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 3/tip/files/materials/textures/House_3_Diffuse.png</albedo_map><metalness>0</metalness><roughness>0.8</roughness></metal></pbr></material></visual></link></model>
+    <model name="house_4"><static>true</static><pose>-20 -44 0 0 0 0</pose><link name="link"><collision name="collision"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 1/tip/files/meshes/house_1.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry></collision><visual name="visual"><geometry><mesh><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 1/tip/files/meshes/house_1.dae</uri><scale>1.5 1.5 1.5</scale></mesh></geometry><material><diffuse>1 1 1 1</diffuse><specular>0.2 0.2 0.2 1</specular><pbr><metal><albedo_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/House 1/tip/files/materials/textures/House_1_Diffuse.png</albedo_map><metalness>0</metalness><roughness>0.8</roughness></metal></pbr></material></visual></link></model>
+    <include><name>car_house_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Hatchback</uri><pose>-100 -32 0 0 0 1.57</pose><static>true</static></include>
+    <include><name>car_house_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/SUV</uri><pose>-40 -32 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>apartment</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Apartment</uri><pose>62 -50 0 0 0 0</pose><static>true</static></include>
+    <include><name>school</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/School</uri><pose>108 -46 0 0 0 0</pose><static>true</static></include>
+    <include><name>pupil_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Walking person</uri><pose>104 -32 0 0 0 1</pose><static>true</static></include>
+    <include><name>pupil_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Casual female</uri><pose>110 -31 0 0 0 -2</pose><static>true</static></include>
+    <include><name>dumpster_apt</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Dumpster</uri><pose>78 -64 0 0 0 0</pose><static>true</static></include>
+
+    <!-- Trees -->
+    <include><name>oak_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-125 -30 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-95 -30 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-65 -30 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-35 -30 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_5</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-5 -32 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_6</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>45 -32 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_7</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>85 -32 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_8</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-25 10 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_9</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-20 45 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_10</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>10 52 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_11</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-10 52 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_12</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>70 40 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_13</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>110 40 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_14</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>130 -10 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_15</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-120 75 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_16</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>20 78 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_17</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>100 85 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_18</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-30 -60 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_19</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>-90 -62 0 0 0 0</pose><static>true</static></include>
+    <include><name>oak_20</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Oak tree</uri><pose>140 60 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-115 0 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-118 12 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-116 30 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-112 42 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_5</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-105 50 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_6</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-85 52 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_7</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-65 52 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_8</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-125 -55 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_9</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-60 -66 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_10</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>0 -70 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_11</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>40 -75 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_12</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>130 -60 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_13</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>135 20 0 0 0 0</pose><static>true</static></include>
+    <include><name>pine_14</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pine Tree</uri><pose>-140 40 0 0 0 0</pose><static>true</static></include>
+
+    <!-- Street furniture: lamps, stop signs, hydrants -->
+    <include><name>lamp_main_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>-135 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>-105 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>-75 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>-45 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_5</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>-15 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_6</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>15 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_7</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>45 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_8</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>75 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_9</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>105 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_main_10</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>135 -14.5 0 0 0 -1.57</pose><static>true</static></include>
+    <include><name>lamp_avenue_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 -125 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 -95 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 -65 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 -35 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_5</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 -5 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_6</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 25 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_7</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 55 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_8</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 85 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>lamp_avenue_9</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Lamp Post</uri><pose>31 115 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>stop_sign_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Stop Sign</uri><pose>20.5 -14.5 0 0 0 0</pose><static>true</static></include>
+    <include><name>stop_sign_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Stop Sign</uri><pose>29.5 -25.5 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>stop_sign_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Stop Sign</uri><pose>20.5 67.5 0 0 0 0</pose><static>true</static></include>
+    <include><name>stop_sign_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Stop Sign</uri><pose>29.5 56.5 0 0 0 3.14</pose><static>true</static></include>
+    <include><name>hydrant_1</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire hydrant</uri><pose>-45 -14 0 0 0 0</pose><static>true</static></include>
+    <include><name>hydrant_2</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire hydrant</uri><pose>60 -26 0 0 0 0</pose><static>true</static></include>
+    <include><name>hydrant_3</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire hydrant</uri><pose>-30 57 0 0 0 0</pose><static>true</static></include>
+    <include><name>hydrant_4</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire hydrant</uri><pose>65 67 0 0 0 0</pose><static>true</static></include>
+    <include><name>hydrant_5</name><uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire hydrant</uri><pose>19 20 0 0 0 0</pose><static>true</static></include>
+
+    <!-- Pedestrians walking loops on the pavements (animated actors) -->
+    <actor name="walker_1">
+      <skin><filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename><scale>1.0</scale></skin>
+      <animation name="walking"><filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename><interpolate_x>true</interpolate_x></animation>
+      <script><loop>true</loop><delay_start>0</delay_start><auto_start>true</auto_start>
+        <trajectory id="0" type="walking">
+          <waypoint><time>0.0</time><pose>-30 -15 1.0 0 0 0.00</pose></waypoint>
+          <waypoint><time>37.7</time><pose>19 -15 1.0 0 0 0.00</pose></waypoint>
+          <waypoint><time>38.7</time><pose>19 -15 1.0 0 0 1.57</pose></waypoint>
+          <waypoint><time>57.9</time><pose>19 10 1.0 0 0 1.57</pose></waypoint>
+          <waypoint><time>58.9</time><pose>19 10 1.0 0 0 3.14</pose></waypoint>
+          <waypoint><time>96.6</time><pose>-30 10 1.0 0 0 3.14</pose></waypoint>
+          <waypoint><time>97.6</time><pose>-30 10 1.0 0 0 -1.57</pose></waypoint>
+          <waypoint><time>116.8</time><pose>-30 -15 1.0 0 0 -1.57</pose></waypoint>
+        </trajectory>
+      </script>
+    </actor>
+    <actor name="walker_2">
+      <skin><filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename><scale>1.0</scale></skin>
+      <animation name="walking"><filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename><interpolate_x>true</interpolate_x></animation>
+      <script><loop>true</loop><delay_start>0</delay_start><auto_start>true</auto_start>
+        <trajectory id="0" type="walking">
+          <waypoint><time>0.0</time><pose>31 10 1.0 0 0 1.57</pose></waypoint>
+          <waypoint><time>36.2</time><pose>31 57 1.0 0 0 1.57</pose></waypoint>
+          <waypoint><time>37.2</time><pose>31 57 1.0 0 0 0.00</pose></waypoint>
+          <waypoint><time>74.8</time><pose>80 57 1.0 0 0 0.00</pose></waypoint>
+          <waypoint><time>75.8</time><pose>80 57 1.0 0 0 -1.57</pose></waypoint>
+          <waypoint><time>112.0</time><pose>80 10 1.0 0 0 -1.57</pose></waypoint>
+          <waypoint><time>113.0</time><pose>80 10 1.0 0 0 3.14</pose></waypoint>
+          <waypoint><time>150.7</time><pose>31 10 1.0 0 0 3.14</pose></waypoint>
+        </trajectory>
+      </script>
+    </actor>
+
+    <light name="sunUTC" type="directional">
+      <pose>0 0 500 0 -0 0</pose>
+      <cast_shadows>true</cast_shadows>
+      <intensity>1</intensity>
+      <direction>0.001 0.625 -0.78</direction>
+      <diffuse>0.904 0.904 0.904 1</diffuse>
+      <specular>0.271 0.271 0.271 1</specular>
+      <attenuation>
+        <range>2000</range>
+        <linear>0</linear>
+        <constant>1</constant>
+        <quadratic>0</quadratic>
+      </attenuation>
+    </light>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>47.397971057728974</latitude_deg>
+      <longitude_deg>8.546163739800146</longitude_deg>
+      <elevation>0</elevation>
+    </spherical_coordinates>
+  </world>
+</sdf>
