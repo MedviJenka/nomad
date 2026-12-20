@@ -46,9 +46,11 @@ for sdf in "${PROJECT_SIM}"/worlds/*.sdf; do
 done
 
 # PX4 waits only 30 s for the world to load, so fetch its Gazebo Fuel models first
-# (once: they're cached in the gz-fuel volume).
+# (once: they're cached in the gz-fuel volume). Mesh and actor-skin URLs (.../tip/files/...)
+# point into a model, so download that model.
 world_file="${PX4_GZ}/worlds/${PX4_GZ_WORLD:-${world}}.sdf"
-{ grep -o 'https://fuel\.gazebosim\.org[^<]*' "${world_file}" 2>/dev/null || true; } | sort -u | while read -r uri; do
+{ grep -o 'https://fuel\.gazebosim\.org[^<]*' "${world_file}" 2>/dev/null || true; } \
+    | sed -E 's#/(tip|[0-9]+)/files/.*##' | sort -u | while read -r uri; do
     marker="${HOME}/.gz/fuel/.downloaded-$(echo "${uri}" | md5sum | cut -c1-12)"
     [[ -f "${marker}" ]] && continue
     echo "Downloading Fuel model: ${uri##*/}"

@@ -124,9 +124,14 @@ The bridge picks up any of these camera feeds by itself and shows it in the dash
 just start patrol
 ```
 
-1. The `patrol` world (`sim/worlds/patrol.sdf`) is PX4's default world plus people and
-   vehicles from Gazebo Fuel: a parking area ~35 m north and intruders ~40 m north-east and
-   ~45 m east of takeoff. The first start downloads the models into the `gz-fuel` volume.
+1. The `patrol` world (`sim/worlds/patrol.sdf`) is PX4's default world plus a small town
+   from Gazebo Fuel: roads with zebra crossings, houses, apartments, a school, fire and
+   police stations, a gas station, a farm with horses and farm animals, trees, street
+   lamps, parked and stopped vehicles (cars, SUVs, pickups, a bus, an ambulance, a fire
+   truck), standing people and two pedestrians walking loops. Closest to takeoff: a parking
+   lot ~35 m north and intruders ~40 m north-east and ~45 m east (the map is in the file's
+   header comment). The first start downloads ~40 models into the `gz-fuel` volume, which
+   takes a few minutes.
 2. Plan a route over them at **10–20 m** (lower means bigger targets), e.g. north to the
    parking lot, then east, and press **Fly route**.
 3. The **Camera** panel shows the live feed with boxes. People and vehicles that stay in
@@ -331,7 +336,7 @@ Altitude is always shown as metres and feet (`src/units.ts`).
 ├── scripts/px4-sim.sh    # starts DDS agent + PX4 SITL, re-applies PX4_PARAM_* overrides
 ├── sim/                  # our Gazebo assets, linked into PX4 at sim start
 │   ├── models/x500_patrol/   # x500 + tilted 640x480 patrol camera
-│   └── worlds/patrol.sdf     # default world + people and vehicles (Gazebo Fuel)
+│   └── worlds/patrol.sdf     # default world + a small town: buildings, vehicles, people, animals (Gazebo Fuel)
 ├── tests/                # pytest: schemas, MAVSDK mapping, HTTP layer (`just test`)
 └── src/
     ├── api/app.py            # FastAPI app under /api/{API_VERSION}: health, telemetry WS, missions
