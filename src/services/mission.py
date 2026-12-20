@@ -95,8 +95,10 @@ class MissionService:
 
     def upload(self, plan: MissionPlan) -> MissionStatus:
         mission, _ = self._plugins()
-        mission.upload_mission(to_px4_plan(plan))
+        # Must precede the upload: MAVSDK appends the RTL item while uploading, so the
+        # flag only affects the *next* upload (setting it after left the drone loitering).
         mission.set_return_to_launch_after_mission(plan.return_home)
+        mission.upload_mission(to_px4_plan(plan))
         with self._lock:
             self._plan = plan
         log.fire('mission uploaded', waypoints=len(plan.waypoints), return_home=plan.return_home)

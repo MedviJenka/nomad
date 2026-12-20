@@ -69,7 +69,7 @@ just down     # stop everything when done
 `just start` serves the API on http://localhost:8000/api/v1 (log: `just bridge-logs`) and the
 dashboard on http://localhost:3000. Leaving `pxh>` (`shutdown` or Ctrl+C) stops the sim; the
 bridge and UI keep running until `just down`. To run the pieces separately instead, use three
-terminals: `just sim`, `just bridge`, `just ui-up`.
+terminals: `just sim`, `just bridge`, `just up ui`.
 
 ### Flying a route
 
@@ -96,11 +96,73 @@ pxh> commander takeoff
 pxh> commander land
 ```
 
+### Camera
+
+Pass a camera to `just sim` or `just start` to fly a camera-equipped x500:
+
+| Option | Model | Camera |
+|---|---|---|
+| `none` (default) | `x500` | none |
+| `patrol` | `x500_patrol` (ours, `sim/models/`) | forward RGB tilted 35° down, 640×480 @ 15 Hz, in the `patrol` world with people and cars. **Use this for AI detection.** |
+| `front` | `x500_mono_cam` | forward-facing RGB |
+| `down` | `x500_mono_cam_down` | downward-facing RGB (mapping / survey) |
+| `gimbal` | `x500_gimbal` | RGB on a 3-axis gimbal |
+| `depth` | `x500_depth` | OAK-D Lite RGB + depth |
+
+```bash
+just sim front       # or: just start down
+```
+
+The bridge picks up any of these camera feeds by itself and shows it in the dashboard's
+**Camera** panel, with AI detections drawn on it. In Gazebo you can also open
+**Image Display** from the ⋮ plugin menu, or list topics with `just run gz topic -l`
+(look for `.../image`).
+
+### AI patrol demo
+
+```bash
+just start patrol
+```
+
+1. The `patrol` world (`sim/worlds/patrol.sdf`) is PX4's default world plus a small town
+   from Gazebo Fuel: roads with zebra crossings, houses, apartments, a school, fire and
+   police stations, a gas station, a farm with horses and farm animals, trees, street
+   lamps, parked and stopped vehicles (cars, SUVs, pickups, a bus, an ambulance, a fire
+   truck), standing people and two pedestrians walking loops. Closest to takeoff: a parking
+   lot ~35 m north and intruders ~40 m north-east and ~45 m east (the map is in the file's
+   header comment). The first start downloads ~40 models into the `gz-fuel` volume, which
+   takes a few minutes.
+2. Plan a route over them at **10–20 m** (lower means bigger targets), e.g. north to the
+   parking lot, then east, and press **Fly route**.
+3. The **Camera** panel shows the live feed with boxes. People and vehicles that stay in
+   view for 2 frames raise an **alert**: a snapshot, the time and the drone's position and
+   altitude. A "!" pin then appears on the map. The same class alerts again only after it
+   has been out of view for 10 s.
+
+How it works (`src/services/camera.py`, `src/services/vision.py`):
+
+- The bridge reads raw frames straight off Gazebo's transport (gz-transport Python
+  bindings, same container), so it needs no ROS bridge or video encoder.
+- **Detector:** YOLOX-tiny (COCO, **Apache-2.0**, so it is fine in a closed commercial
+  product, unlike AGPL Ultralytics YOLO). It runs on the CPU with OpenCV DNN, ~60–80 ms per
+  frame, giving ~10 fps. It only reports `person`, `bicycle`, `car`, `motorcycle`, `bus`
+  and `truck` (COCO labels SUVs "truck").
+- The model (20 MB) is downloaded on the first bridge start into `.models/` (gitignored)
+  and checked against a pinned SHA-256. Without network the video still streams, just
+  without AI.
+- Alerts are kept in memory (last 50) and are lost when the bridge restarts.
+- Limits: 416 px model input, so a person needs to be roughly 15+ px tall in the frame.
+  From ~30 m away vehicles are found reliably and people only sometimes.
+
+On a real drone, `CameraService` is the piece to swap for an RTSP/GStreamer reader. The
+detector and alerts stay the same, and a Jetson/Hailo accelerator (or a bigger YOLOX)
+buys range.
+
 `shutdown` or Ctrl+C stops PX4. Set `HEADLESS=1` to run Gazebo without a window, and
 `PX4_SIM_MODEL` / `PX4_GZ_WORLD` to pick another model or world (see
 `scripts/px4-sim.sh`).
 
-The first `just sim` builds the `px4` image and takes a long time; run `just px4-build`
+The first `just sim` builds the `px4` image and takes a long time; run `just build px4`
 ahead of time if you prefer.
 
 ### Just recipes
@@ -108,20 +170,16 @@ ahead of time if you prefer.
 | Recipe | What it does |
 |---|---|
 | `just` | List recipes |
-| `just start` | Everything: containers, bridge in the background, dashboard, then the sim |
+| `just start [camera]` | Everything: containers, bridge in the background, dashboard, then the sim |
+| `just sim [camera]` | Start `px4` and launch PX4 SITL + Gazebo (x500), optionally with a camera |
+| `just bridge` | Run the FastAPI bridge (telemetry + missions) in the foreground inside `px4` |
 | `just bridge-logs` | Follow the background bridge's log |
-| `just sim` | Start `px4` and launch PX4 SITL + Gazebo (x500) |
-| `just bridge` | Run the FastAPI bridge (telemetry + missions) inside `px4` |
-| `just test` | Run the Python tests inside `px4`, e.g. `just test -k mission` |
-| `just listen` | Print altitude (ft) and armed state once a second — quick ROS sanity check |
-| `just px4-build` / `px4-up` / `px4-shell` | Build / start / shell into the `px4` container |
-| `just up` / `shell` / `dev` | Start / shell into the lighter `sim` container (ROS + `px4_msgs`, no PX4) |
-| `just run <cmd>` | Run a command in `sim`, e.g. `just run ros2 topic list` |
-| `just ui-build` / `ui-up` / `ui-logs` / `ui-shell` | Build / start / tail / shell into the UI dev server |
+| `just test` | Run the Python tests locally, e.g. `just test -k mission` |
+| `just up [services]` / `down` / `ps` | Start (all by default) / stop and remove / list containers and health |
+| `just logs [service]` / `shell [service]` | Follow logs / open a shell (`px4` by default, or `ui`) |
+| `just run <cmd>` | Run a command in `px4`, e.g. `just run gz topic -l` |
+| `just build [services]` / `rebuild [service]` | Build images / rebuild one without cache |
 | `just ui-install` | Reinstall UI deps into the `node_modules` volume after `package.json` changes |
-| `just logs` / `ps` | Follow `sim` logs / show all containers and health |
-| `just down` | Stop and remove containers |
-| `just rebuild` | Rebuild the `sim` image without cache |
 | `just clean` | Remove containers, volumes and locally built images |
 
 ## API
@@ -229,7 +287,19 @@ Fields are camelCase on the wire (`src/schemas/base.py`):
 | `home` | Local-frame origin (where `altM = 0`), `null` until set |
 | `mission` | Index of the waypoint being flown to and the route length (`current == total` once finished); `null` before a mission is known |
 
-The schemas live in `src/schemas/` (`telemetry.py`, `mission.py`) and must stay in sync
+### Camera + AI vision
+
+| Method | Path | Does |
+|---|---|---|
+| `GET` | `/api/v1/camera/stream` | Annotated camera feed as MJPEG (`multipart/x-mixed-replace`); use it directly as `<img src>` |
+| `WS`  | `/api/v1/ws/vision` | `{ t, cameraOnline, detectorReady, fps, detections: [{ label, score, box: {x, y, w, h} }], lastEventId }` at 5 Hz; boxes are fractions of the frame |
+| `GET` | `/api/v1/vision/events` | Alerts, newest first: `{ id, t, label, score, count, position: {lat, lon}, altM }` |
+| `GET` | `/api/v1/vision/events/{id}/snapshot` | The annotated JPEG that triggered the alert (`404` once it has been dropped) |
+
+The stream never ends on its own, so the bridge runs with
+`--timeout-graceful-shutdown 2`; otherwise an open dashboard would block shutdown.
+
+The schemas live in `src/schemas/` (`telemetry.py`, `mission.py`, `vision.py`) and must stay in sync
 with `src/client/src/types/` (`telemetry.ts`, `mission.ts`). Samples that fail validation
 are dropped (with a throttled warning).
 
@@ -237,7 +307,11 @@ are dropped (with a throttled warning).
 
 `src/client` is a Create React App (TypeScript, React 19, mapbox-gl 3):
 
-- **Map** (`MapView.tsx`) — follows the drone and draws its trail. It has a 2D/3D toggle
+- **Camera panel** (`CameraPanel.tsx`, `hooks/useVision.ts`) — live annotated feed, what's
+  in view right now, and the alert list with snapshots (click to open full size). Live
+  feed only.
+- **Map** (`MapView.tsx`) — follows the drone and draws its trail. AI alerts show as "!"
+  pins (red: person, amber: vehicle). It has a 2D/3D toggle
   with exaggerated terrain and 3D buildings, and Dark / Outdoors / Satellite / Streets
   styles. In planning mode it also shows numbered, draggable waypoint markers on a
   dashed route line.
@@ -254,18 +328,22 @@ Altitude is always shown as metres and feet (`src/units.ts`).
 
 ```
 .
-├── compose.yaml          # services: sim, px4, ui
+├── compose.yaml          # services: px4, ui
 ├── Dockerfile            # targets: base → sim (ROS 2 + px4_msgs + uv venv) → px4 (PX4 + Gazebo + DDS agent)
 ├── Justfile              # task runner
 ├── pyproject.toml        # Python deps (uv); uv.lock resolves for linux/x86_64
 ├── settings.py           # pydantic-settings config from .env
 ├── scripts/px4-sim.sh    # starts DDS agent + PX4 SITL, re-applies PX4_PARAM_* overrides
+├── sim/                  # our Gazebo assets, linked into PX4 at sim start
+│   ├── models/x500_patrol/   # x500 + tilted 640x480 patrol camera
+│   └── worlds/patrol.sdf     # default world + a small town: buildings, vehicles, people, animals (Gazebo Fuel)
 ├── tests/                # pytest: schemas, MAVSDK mapping, HTTP layer (`just test`)
 └── src/
     ├── api/app.py            # FastAPI app under /api/{API_VERSION}: health, telemetry WS, missions
     ├── services/telemetry.py # TelemetryNode: subscribes to PX4 topics, maps them to Telemetry
     ├── services/mission.py   # MissionService: MAVSDK link to PX4; upload/start/pause/home
-    ├── services/listener.py  # minimal ROS listener (altitude + armed), used by `just listen`
+    ├── services/camera.py    # CameraService: newest frame from Gazebo (gz-transport)
+    ├── services/vision.py    # YOLOX detector, alert tracker, annotated MJPEG
     ├── schemas/              # wire-format pydantic models (telemetry, mission, geo)
     ├── functions/logger.py   # Logfire or rotating-file logging
     ├── functions/geo.py      # haversine distance (waypoint range check)
